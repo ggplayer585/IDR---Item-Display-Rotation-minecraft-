@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Minecraft Item Display Generator</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #2b2b2b;
+            color: #f1f1f1;
+            max-width: 600px;
+            margin: 40px auto;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+        }
+        h2 { text-align: center; }
+        .control-group {
+            background: #3b3b3b;
+            padding: 15px;
+            margin-bottom: 15px;
+            border-radius: 6px;
+        }
+        label { display: block; margin-bottom: 5px; font-weight: bold; }
+        input[type="text"] {
+            width: 100%;
+            padding: 8px;
+            box-sizing: border-box;
+            background: #1e1e1e;
+            border: 1px solid #555;
+            color: #fff;
+            border-radius: 4px;
+        }
+        .cardinal-buttons {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        button {
+            flex: 1;
+            padding: 10px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background 0.2s;
+        }
+        button:hover { background-color: #45a049; }
+        .slider-row {
+            display: flex;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        .slider-row label { width: 100px; margin: 0; }
+        .slider-row input[type="range"] { flex: 1; margin: 0 15px; }
+        .slider-value { width: 40px; text-align: right; }
+        
+        .output-box {
+            background: #1e1e1e;
+            padding: 15px;
+            border-radius: 4px;
+            border: 1px solid #555;
+            font-family: monospace;
+            word-wrap: break-word;
+            margin-bottom: 15px;
+        }
+        #copyBtn { background-color: #2196F3; width: 100%; }
+        #copyBtn:hover { background-color: #0b7dda; }
+    </style>
+</head>
+<body>
+
+    <h2>Item Display Summoner</h2>
+
+    <div class="control-group">
+        <label for="itemId">Item ID:</label>
+        <input type="text" id="itemId" value="minecraft:iron_chestplate" oninput="generateCommand()">
+    </div>
+
+    <div class="control-group">
+        <label>Cardinal Direction (Sets Y Rotation):</label>
+        <div class="cardinal-buttons">
+            <button onclick="setDirection(180)">North</button>
+            <button onclick="setDirection(0)">South</button>
+            <button onclick="setDirection(270)">East</button>
+            <button onclick="setDirection(90)">West</button>
+        </div>
+
+        <div class="slider-row">
+            <label>Y (Yaw):</label>
+            <input type="range" id="rotY" min="0" max="360" value="0" oninput="generateCommand()">
+            <span class="slider-value" id="valY">0°</span>
+        </div>
+        <div class="slider-row">
+            <label>X (Pitch):</label>
+            <input type="range" id="rotX" min="-180" max="180" value="0" oninput="generateCommand()">
+            <span class="slider-value" id="valX">0°</span>
+        </div>
+        <div class="slider-row">
+            <label>Z (Roll):</label>
+            <input type="range" id="rotZ" min="-180" max="180" value="0" oninput="generateCommand()">
+            <span class="slider-value" id="valZ">0°</span>
+        </div>
+    </div>
+
+    <div class="output-box" id="commandOutput"></div>
+    <button id="copyBtn" onclick="copyCommand()">Copy Command</button>
+
+    <script>
+        function setDirection(degrees) {
+            document.getElementById('rotY').value = degrees;
+            generateCommand();
+        }
+
+        function generateCommand() {
+            // Get inputs
+            const itemId = document.getElementById('itemId').value || "minecraft:stone";
+            const yDeg = parseFloat(document.getElementById('rotY').value); // a
+            const xDeg = parseFloat(document.getElementById('rotX').value); // b
+            const zDeg = parseFloat(document.getElementById('rotZ').value); // c
+
+            // Update UI labels
+            document.getElementById('valY').innerText = yDeg + '°';
+            document.getElementById('valX').innerText = xDeg + '°';
+            document.getElementById('valZ').innerText = zDeg + '°';
+
+            // Convert degrees to radians and divide by 2 for quaternion logic
+            const radA = (yDeg / 2) * (Math.PI / 180);
+            const radB = (xDeg / 2) * (Math.PI / 180);
+            const radC = (zDeg / 2) * (Math.PI / 180);
+
+            // Quaternion math (translated exactly from import math.py)
+            const x = Math.cos(radA) * Math.sin(radB) * Math.cos(radC) - Math.sin(radA) * Math.cos(radB) * Math.sin(radC);
+            const y = Math.sin(radA) * Math.cos(radB) * Math.cos(radC) + Math.cos(radA) * Math.sin(radB) * Math.sin(radC);
+            const z = Math.cos(radA) * Math.cos(radB) * Math.sin(radC) + Math.sin(radA) * Math.sin(radB) * Math.cos(radC);
+            const w = Math.cos(radA) * Math.cos(radB) * Math.cos(radC) - Math.sin(radA) * Math.sin(radB) * Math.sin(radC);
+
+            // Format floats to prevent overly long decimals
+            const xf = x.toFixed(6) + 'f';
+            const yf = y.toFixed(6) + 'f';
+            const zf = z.toFixed(6) + 'f';
+            const wf = w.toFixed(6) + 'f';
+
+            // Build command
+            const command = `/summon item_display ~ ~ ~ {item:{id:"${itemId}",count:1},transformation:{left_rotation:[${xf},${yf},${zf},${wf}],right_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f],translation:[0f,0f,0f]}}`;
+            
+            document.getElementById('commandOutput').innerText = command;
+        }
+
+        function copyCommand() {
+            const cmd = document.getElementById('commandOutput').innerText;
+            navigator.clipboard.writeText(cmd).then(() => {
+                const btn = document.getElementById('copyBtn');
+                btn.innerText = "Copied!";
+                btn.style.backgroundColor = "#4CAF50";
+                setTimeout(() => {
+                    btn.innerText = "Copy Command";
+                    btn.style.backgroundColor = "#2196F3";
+                }, 2000);
+            });
+        }
+
+        // Initialize on load
+        window.onload = generateCommand;
+    </script>
+</body>
+</html>
